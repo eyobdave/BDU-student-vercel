@@ -4,28 +4,27 @@ document.addEventListener('DOMContentLoaded', async function() {
   const toggleContainer = document.getElementById('semester-toggle');
   if (!container) return;
 
-  const existing = Auth.isLoggedIn() ? Auth.getStudentData() : null;
-  let data = existing;
+  let data = null;
 
   try {
-    const res = await fetch('/api/profile', { cache: 'no-store' });
+    const res = await fetch('/api/profile', {
+      cache: 'no-store',
+      credentials: 'include'
+    });
+
+    if (res.status === 401 || res.status === 403) {
+      window.location.href = '/';
+      return;
+    }
+
     const json = await res.json();
     if (json && json.success && json.data) {
-      const api = json.data;
-      if (existing) {
-        data = {
-          ...existing,
-          registrations: api.registrations?.length ? api.registrations : existing.registrations,
-          courses: api.courses?.length ? api.courses : existing.courses,
-          summary: api.summary || existing.summary
-        };
-      } else {
-        data = api;
-      }
-      sessionStorage.setItem('bdu_logged_in', 'true');
-      sessionStorage.setItem('bdu_student_data', JSON.stringify(data));
+      data = json.data;
+      Auth._cachedProfile = data;
     }
-  } catch (_) {}
+  } catch (_) {
+    data = Auth.getStudentData();
+  }
 
   if (!data) {
     window.location.href = '/';
@@ -56,7 +55,6 @@ document.addEventListener('DOMContentLoaded', async function() {
         'Semester ' + reg.semester + ' (' + reg.acYear + ')</button>';
     });
     toggleContainer.innerHTML = toggleHtml;
-    // Auto-scroll so the active tab is visible
     const activeBtn = toggleContainer.querySelector('.active');
     if (activeBtn) activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
   }
